@@ -1,0 +1,576 @@
+﻿@page "{categoryId?}"
+@model WebApplication1.Pages.UI.HomePageModel
+@{
+    ViewData["Title"] = "Accueil";
+    Layout = "_Layout";
+}
+
+<style>
+    /* Gardez uniquement les styles UI, supprimez la logique panier */
+    .product-card {
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        padding: 15px;
+        margin-bottom: 20px;
+        transition: transform 0.3s;
+        height: 100%;
+        cursor: pointer;
+    }
+
+        .product-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+    .product-image {
+        width: 100%;
+        height: 200px;
+        object-fit: cover;
+        border-radius: 5px;
+    }
+
+    .product-price {
+        color: #28a745;
+        font-weight: bold;
+        font-size: 1.2rem;
+    }
+
+    .category-btn {
+        margin: 5px;
+        padding: 8px 15px;
+    }
+
+    .chatbot {
+        position: fixed;
+        bottom: 90px;
+        right: 20px;
+        width: 340px;
+        height: 480px;
+        background: #fff;
+        border-radius: 16px;
+        box-shadow: 0 20px 50px rgba(0,0,0,.2);
+        display: none;
+        flex-direction: column;
+        overflow: hidden;
+        font-family: system-ui, sans-serif;
+        z-index: 9999;
+    }
+
+        .chatbot.open {
+            display: flex;
+        }
+
+    .chatbot-header {
+        background: linear-gradient(135deg, #4f46e5, #6366f1);
+        color: #fff;
+        padding: 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .chatbot-messages {
+        flex: 1;
+        padding: 12px;
+        overflow-y: auto;
+        background: #f9fafb;
+    }
+
+    .message {
+        max-width: 80%;
+        margin-bottom: 10px;
+        padding: 10px 14px;
+        border-radius: 14px;
+        font-size: 14px;
+    }
+
+        .message.user {
+            margin-left: auto;
+            background: #4f46e5;
+            color: white;
+        }
+
+        .message.bot {
+            background: #e5e7eb;
+            color: #111827;
+        }
+
+    .chatbot-input {
+        padding: 10px;
+        display: flex;
+        gap: 8px;
+        border-top: 1px solid #e5e7eb;
+    }
+
+        .chatbot-input input {
+            flex: 1;
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px solid #d1d5db;
+            outline: none;
+        }
+
+        .chatbot-input button {
+            background: #4f46e5;
+            border: none;
+            color: white;
+            padding: 0 14px;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+
+    /* Loading dots */
+    .loading span {
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        margin-right: 4px;
+        background: #555;
+        border-radius: 50%;
+        animation: blink 1.4s infinite both;
+    }
+
+        .loading span:nth-child(2) {
+            animation-delay: .2s
+        }
+
+        .loading span:nth-child(3) {
+            animation-delay: .4s
+        }
+
+  
+
+    .chatbot-toggle {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        width: 60px;
+        height: 60px;
+        background: #4f46e5;
+        color: white;
+        border-radius: 50%;
+        border: none;
+        font-size: 26px;
+        box-shadow: 0 10px 30px rgba(0,0,0,.3);
+        cursor: pointer;
+    }
+
+
+</style>
+
+<div class="container mt-4">
+    <h1 class="mb-4">Boutique en Ligne</h1>
+
+    <!-- Filtres par catégorie -->
+    <div class="mb-4">
+        <h3>Catégories</h3>
+        <div>
+            <a href="/UI/HomePage" class="btn btn-outline-primary category-btn">
+                Tous
+            </a>
+            @foreach (var category in Model.Categories)
+            {
+                <a href="/UI/HomePage/@category.Id" class="btn btn-outline-secondary category-btn">
+                    @category.Name
+                </a>
+            }
+        </div>
+    </div>
+
+    <!-- Liste des produits -->
+    <h3 class="mb-3">Produits</h3>
+    @if (Model.Products.Any())
+    {
+        <div class="row">
+            @foreach (var product in Model.Products)
+            {
+                <div class="col-md-4 col-lg-3 mb-4">
+                    <div class="product-card" onclick="window.location.href='/Products/ProductDetail/@product.Id'">
+                        <!-- Image du produit -->
+                        <img src="@product.ImageUrl"
+                             class="product-image"
+                             alt="@product.Nom"
+                             onerror="this.src='/images/products/razor.png'">
+
+                        <!-- Informations du produit -->
+                        <div class="mt-3">
+                            <h5 class="product-title">@product.Nom</h5>
+                            <p class="text-muted small mb-2">@product.Category?.Name</p>
+
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="product-price">@product.Prix.ToString("C")</span>
+
+                                <!-- Bouton Ajouter au panier -->
+                                <button class="btn btn-sm btn-warning"
+                                        onclick="event.stopPropagation(); addToCart(@product.Id)">
+                                    <i class="bi bi-cart-plus"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+  
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-info">
+            <p>Aucun produit disponible pour le moment.</p>
+        </div>
+    }
+</div>
+
+<form method="post" style="display:none">
+    @Html.AntiForgeryToken()
+</form>
+<!-- ===================== -->
+<!-- CHATBOT AI -->
+<!-- ===================== -->
+
+<button id="chatbot-toggle-btn" class="chatbot-toggle" onclick="toggleChatbot()">
+    <i class="bi bi-robot"></i>
+</button>
+
+<div id="chatbot-container" class="chatbot">
+
+    <!-- HEADER -->
+    <div class="chatbot-header">
+        <div>
+            <strong>Assistant AI</strong><br />
+            <small>Powered by AI Service</small>
+        </div>
+        <button class="btn btn-sm btn-light" onclick="toggleChatbot()">✖</button>
+    </div>
+
+    <!-- MESSAGES -->
+    <div id="chatbot-messages" class="chatbot-messages">
+        <div class="message bot">
+            Bonjour 👋<br /><br />
+            Je suis votre assistant intelligent.<br />
+            Posez-moi vos questions sur :
+            <ul style="margin:6px 0 0 16px;">
+                <li>Produits</li>
+                <li>Commandes</li>
+                <li>Livraison</li>
+                <li>Support</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- INPUT -->
+    <div class="chatbot-input">
+        <input id="chatbot-input"
+               type="text"
+               placeholder="Écris ta question..."
+               onkeypress="handleChatKeyPress(event)" />
+
+        <button onclick="sendMessage()">
+            <i class="bi bi-send"></i>
+        </button>
+    </div>
+</div>
+
+
+@section Scripts {
+    <script>
+        // ============================================
+        // FONCTION UNIFIÉE POUR LE BADGE (même que Cart)
+        // ============================================
+
+        function updateCartBadge(count) {
+            // 1. Mettre à jour tous les badges avec classe .cart-badge-count
+            document.querySelectorAll('.cart-badge-count').forEach(badge => {
+                badge.textContent = count;
+                badge.style.display = count > 0 ? 'inline' : 'none';
+            });
+
+            // 2. Mettre à jour le badge spécifique dans le header
+            const headerBadge = document.querySelector('header .cart-badge-count');
+            if (headerBadge) {
+                headerBadge.textContent = count;
+                headerBadge.style.display = count > 0 ? 'inline' : 'none';
+            }
+
+            // 3. Fallback pour l'ancien ID (si présent)
+            const legacyBadge = document.getElementById('cart-count');
+            if (legacyBadge) {
+                legacyBadge.textContent = count;
+                legacyBadge.style.display = count > 0 ? 'flex' : 'none';
+            }
+        }
+
+        // ============================================
+        // FONCTIONS UTILITAIRES
+        // ============================================
+
+        // Fonction pour ajouter au panier
+        async function addToCart(productId) {
+            try {
+                // 1. Envoyer la requête au serveur
+                const response = await fetch('/Cart?handler=AddToCart', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'RequestVerificationToken': getAntiForgeryToken()
+                    },
+                    body: `productId=${productId}`
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    // 2. Mettre à jour le badge AVEC LA FONCTION UNIFIÉE
+                    updateCartBadge(result.count);
+
+                    // 3. Afficher notification
+                    showNotification('Produit ajouté au panier !', 'success');
+                } else {
+                    showNotification(result.error || 'Erreur', 'danger');
+                }
+            } catch (error) {
+                console.error('Erreur:', error);
+                showNotification('Erreur réseau', 'danger');
+            }
+        }
+
+        // Récupérer le token anti-forgery
+        function getAntiForgeryToken() {
+            return document.querySelector('input[name="__RequestVerificationToken"]')?.value ||
+                   document.querySelector('[name="__RequestVerificationToken"]')?.value;
+        }
+
+        // Charger le nombre d'articles au démarrage - UTILISE CartData
+        async function loadCartCount() {
+            try {
+                // IMPORTANT: Utilise CartData, pas CartCount (qui n'existe pas)
+                const response = await fetch('/Cart?handler=CartData');
+
+                if (response.ok) {
+                    const data = await response.json();
+                    // Appeler la fonction unifiée
+                    updateCartBadge(data.count || 0);
+                } else {
+                    updateCartBadge(0);
+                }
+            } catch (error) {
+                console.error('Erreur chargement panier:', error);
+                updateCartBadge(0);
+            }
+        }
+
+        // Notification simple
+        function showNotification(message, type = 'info') {
+            // Créer la notification
+            const notification = document.createElement('div');
+            notification.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
+            notification.style.cssText = `
+                top: 20px;
+                right: 20px;
+                z-index: 1050;
+                min-width: 300px;
+            `;
+
+            notification.innerHTML = `
+                ${message}
+                <button type="button" class="btn-close" onclick="this.parentElement.remove()"></button>
+            `;
+
+            document.body.appendChild(notification);
+
+            // Auto-suppression
+            setTimeout(() => {
+                if (notification.parentElement) {
+                    notification.remove();
+                }
+            }, 3000);
+        }
+
+        // Initialiser au chargement
+        document.addEventListener('DOMContentLoaded', function() {
+            // Charger le compte du panier
+            loadCartCount();
+
+            // Debug: afficher le cookie
+            console.log('Cookie cart_id:', document.cookie);
+        });
+        // =====================
+        // TOGGLE DU CHATBOT
+        // =====================
+        /*function toggleChatbot() {
+            const chatbot = document.getElementById('chatbot-container');
+            const toggleBtn = document.getElementById('chatbot-toggle-btn');
+
+            const isOpen = chatbot.classList.contains('open');
+
+            chatbot.classList.toggle('open', !isOpen);
+            toggleBtn.innerHTML = isOpen
+                ? '<i class="bi bi-robot"></i>'
+                : '<i class="bi bi-x-circle"></i>';
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('chatbot-input');
+            const message = input.value.trim();
+            if (!message) return;
+
+            addMessage(message, 'user');
+            input.value = '';
+            addLoadingIndicator();
+
+            try {
+                const response = await fetch('?handler=Chat', {  // URL corrigée
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || ''
+                    },
+                    body: JSON.stringify({
+                        message: message
+                    })
+                });
+
+                removeLoadingIndicator();
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('Erreur:', response.status, errorText);
+                    addMessage('Erreur serveur. Veuillez réessayer.', 'bot');
+                    return;
+                }
+
+                const result = await response.json();
+                addMessage(result.answer ?? 'Aucune réponse générée.', 'bot');
+
+            } catch (err) {
+                removeLoadingIndicator();
+                addMessage('Impossible de contacter le service AI.', 'bot');
+                console.error(err);
+            }
+        }
+        // =====================
+        // AJOUTER UN MESSAGE
+        // =====================
+        function addMessage(text, sender) {
+            const container = document.getElementById('chatbot-messages');
+
+            const msg = document.createElement('div');
+            msg.className = `message ${sender}`;
+            msg.textContent = text;
+
+            container.appendChild(msg);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // =====================
+        // LOADING
+        // =====================
+        function addLoadingIndicator() {
+            const container = document.getElementById('chatbot-messages');
+            const loader = document.createElement('div');
+            loader.className = 'message bot loading';
+            loader.innerHTML = '<span></span><span></span><span></span>';
+            loader.id = 'loading';
+            container.appendChild(loader);
+        }
+
+        function removeLoadingIndicator() {
+            const loader = document.getElementById('loading');
+            if (loader) loader.remove();
+        }*/
+
+        // =====================
+        // TOGGLE DU CHATBOT
+        // =====================
+        function toggleChatbot() {
+            const chatbot = document.getElementById('chatbot-container');
+            const toggleBtn = document.getElementById('chatbot-toggle-btn');
+
+            const isOpen = chatbot.classList.contains('open');
+            chatbot.classList.toggle('open', !isOpen);
+            toggleBtn.innerHTML = isOpen
+                ? '<i class="bi bi-robot"></i>'
+                : '<i class="bi bi-x-circle"></i>';
+        }
+
+        // =====================
+        // ENVOYER UN MESSAGE
+        // =====================
+        async function sendMessage() {
+            const input = document.getElementById('chatbot-input');
+            const message = input.value.trim();
+            if (!message) return;
+
+            addMessage(message, 'user');
+            input.value = '';
+            addLoadingIndicator();
+
+            try {
+                const response = await fetch('?handler=Chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || ''
+                    },
+                    body: JSON.stringify({ message: message }) // seulement le message
+                });
+
+                removeLoadingIndicator();
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('Erreur:', response.status, errorText);
+                    addMessage('Erreur serveur. Veuillez réessayer.', 'bot');
+                    return;
+                }
+
+                const result = await response.json();
+                addMessage(result.answer ?? 'Aucune réponse générée.', 'bot');
+
+            } catch (err) {
+                removeLoadingIndicator();
+                addMessage('Impossible de contacter le service AI.', 'bot');
+                console.error(err);
+            }
+        }
+
+        // =====================
+        // AJOUTER UN MESSAGE
+        // =====================
+        function addMessage(text, sender) {
+            const container = document.getElementById('chatbot-messages');
+            const msg = document.createElement('div');
+            msg.className = `message ${sender}`;
+            msg.textContent = text;
+            container.appendChild(msg);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // =====================
+        // LOADING
+        // =====================
+        function addLoadingIndicator() {
+            const container = document.getElementById('chatbot-messages');
+            const loader = document.createElement('div');
+            loader.className = 'message bot loading';
+            loader.innerHTML = '<span></span><span></span><span></span>';
+            loader.id = 'loading';
+            container.appendChild(loader);
+        }
+
+        function removeLoadingIndicator() {
+            const loader = document.getElementById('loading');
+            if (loader) loader.remove();
+        }
+
+
+        // =====================
+        // ENTER
+        // =====================
+        function handleChatKeyPress(event) {
+            if (event.key === 'Enter') sendMessage();
+        }
+
+    </script>
+}

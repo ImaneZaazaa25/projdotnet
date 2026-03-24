@@ -1,0 +1,739 @@
+﻿@page
+@model WebApplication1.Pages.CartModel
+@{
+    ViewData["Title"] = "Mon Panier";
+}
+
+<style>
+    /* EMPÊCHER TOUT OVERLAY/backdrop */
+    body.modal-open {
+        overflow: auto !important;
+        padding-right: 0 !important;
+        background-color: #fff !important;
+    }
+
+    .modal-backdrop,
+    .backdrop,
+    [class*="backdrop"],
+    [class*="overlay"] {
+        display: none !important;
+        opacity: 0 !important;
+        visibility: hidden !important;
+    }
+
+    /* SOLUTION CIBLÉE - Désactive uniquement les effets sombres sur les boutons */
+    .btn:focus,
+    .btn:active,
+    .btn.active,
+    .btn:focus-visible,
+    .btn:focus-within {
+        background-color: inherit !important;
+        border-color: inherit !important;
+        color: inherit !important;
+        box-shadow: none !important;
+        outline: none !important;
+    }
+
+    /* Désactive l'effet "cliqué" sur les boutons outline */
+    .btn-outline-secondary:not(:disabled):not(.disabled):active,
+    .btn-outline-secondary:not(:disabled):not(.disabled).active {
+        background-color: transparent !important;
+        border-color: #6c757d !important;
+        color: #6c757d !important;
+    }
+
+    /* Supprime l'effet hover foncé sur les boutons outline */
+    .btn-outline-secondary:hover {
+        background-color: transparent !important;
+        border-color: #6c757d !important;
+        color: #6c757d !important;
+    }
+
+    /* Style spécifique pour les boutons de quantité */
+    .quantity-control .btn-outline-secondary {
+        transition: none !important;
+    }
+
+    /* Votre CSS existant */
+    .cart-item {
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        padding: 15px;
+        margin-bottom: 15px;
+        background-color: #fff !important;
+    }
+
+    .cart-item-image {
+        width: 80px;
+        height: 80px;
+        object-fit: cover;
+        border-radius: 5px;
+    }
+
+    .cart-summary {
+        background: #f8f9fa;
+        border-radius: 8px;
+        padding: 20px;
+    }
+
+    .quantity-control {
+        width: 100px;
+    }
+
+    /* Animation pour les notifications */
+    .cart-notification {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        z-index: 9999;
+        animation: slideIn 0.3s ease-out;
+    }
+
+    /* Modal personnalisé pour remplacer confirm() */
+    .custom-confirm-modal {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0,0,0,0.5);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 99999;
+        animation: fadeIn 0.2s ease;
+    }
+
+    .custom-confirm-content {
+        background: white;
+        padding: 25px;
+        border-radius: 10px;
+        max-width: 400px;
+        width: 90%;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        animation: slideUp 0.3s ease;
+    }
+
+    .custom-confirm-actions {
+        text-align: right;
+        margin-top: 25px;
+    }
+
+    .custom-confirm-btn {
+        margin-left: 10px;
+        min-width: 80px;
+    }
+
+    /* FORCER la couleur de fond */
+    body,
+    html {
+        background-color: #fff !important;
+    }
+
+        /* Empêcher tout changement de couleur */
+        body:focus,
+        body:active,
+        body:focus-within {
+            background-color: #fff !important;
+        }
+
+    /* Override Bootstrap focus ring */
+    :root {
+        --bs-focus-ring-color: transparent !important;
+        --bs-focus-ring-width: 0 !important;
+    }
+</style>
+
+<style>
+    @@keyframes slideIn {
+        from {
+            transform: translateX(100%);
+            opacity: 0;
+        }
+
+        to {
+            transform: translateX(0);
+            opacity: 1;
+        }
+    }
+
+    @@keyframes fadeIn {
+        from {
+            opacity: 0;
+        }
+
+        to {
+            opacity: 1;
+        }
+    }
+
+    @@keyframes slideUp {
+        from {
+            transform: translateY(20px);
+            opacity: 0;
+        }
+
+        to {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    }
+</style>
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1>🛒 Mon Panier</h1>
+        <a href="/UI/HomePage" class="btn btn-outline-primary">
+            ← Retour aux achats
+        </a>
+    </div>
+
+    <!-- Message panier vide -->
+    <div id="empty-cart" class="text-center py-5">
+        <i class="bi bi-cart-x display-1 text-muted"></i>
+        <h3 class="mt-3">Votre panier est vide</h3>
+        <p class="text-muted">Ajoutez des produits depuis la page d'accueil</p>
+        <a href="/UI/HomePage" class="btn btn-primary mt-3">
+            Voir les produits
+        </a>
+    </div>
+
+    <!-- Contenu du panier -->
+    <div id="cart-content" style="display: none;">
+        <div class="row">
+            <!-- Liste des produits -->
+            <div class="col-md-8">
+                <div id="cart-items">
+                    <!-- Les articles seront chargés par JS -->
+                </div>
+            </div>
+
+            <!-- Résumé -->
+            <div class="col-md-4">
+                <div class="cart-summary">
+                    <h5>Résumé</h5>
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between">
+                            <span>Sous-total:</span>
+                            <span id="subtotal">0.00 €</span>
+                        </div>
+                        <div class="d-flex justify-content-between mt-2">
+                            <strong>Total:</strong>
+                            <strong id="total">0.00 €</strong>
+                        </div>
+                    </div>
+
+                    <button class="btn btn-danger w-100 mb-2" onclick="clearCartCustom()">
+                        <i class="bi bi-trash"></i> Vider le panier
+                    </button>
+
+                    <button class="btn btn-success w-100" onclick="checkout()">
+                        <i class="bi bi-credit-card"></i> Passer la commande
+                    </button>
+
+                    <div class="alert alert-info small mt-3">
+                        <i class="bi bi-info-circle"></i>
+                        Votre panier est sauvegardé sur nos serveurs
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Anti-forgery token pour les requêtes POST -->
+<form method="post" style="display:none">
+    @Html.AntiForgeryToken()
+</form>
+
+
+<!-- Notification toast -->
+<div id="cart-notification" class="cart-notification" style="display: none;">
+    <div class="toast" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="toast-header">
+            <strong class="me-auto">Panier</strong>
+            <button type="button" class="btn-close" onclick="hideNotification()"></button>
+        </div>
+        <div class="toast-body" id="notification-message"></div>
+    </div>
+</div>
+@section Scripts {
+    <script>
+        // Variables globales
+        let currentCart = [];
+
+        // ============================================
+        // FONCTION UTILITAIRE POUR LES URLs
+        // ============================================
+        const getHandlerUrl = (handlerName) => {
+            const currentPath = window.location.pathname;
+            const separator = currentPath.includes('?') ? '&' : '?';
+            return `${currentPath}${separator}handler=${handlerName}`;
+        };
+
+        // ============================================
+        // SOLUTION: MODAL PERSONNALISÉ CORRIGÉ
+        // ============================================
+        function showCustomConfirm(message, onConfirm) {
+            const modalId = 'custom-confirm-' + Date.now();
+            const modalHtml = `
+                <div id="${modalId}" class="custom-confirm-modal">
+                    <div class="custom-confirm-content">
+                        <h5><i class="bi bi-question-circle me-2"></i>Confirmation</h5>
+                        <p class="mt-3">${message}</p>
+                        <div class="custom-confirm-actions">
+                            <button class="btn btn-secondary custom-confirm-btn"
+                                    onclick="closeCustomConfirm('${modalId}', false)">
+                                Annuler
+                            </button>
+                            <button class="btn btn-danger custom-confirm-btn"
+                                    onclick="closeCustomConfirm('${modalId}', true)">
+                                Confirmer
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Ajouter au DOM de manière propre
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = modalHtml;
+            const modal = tempDiv.firstElementChild;
+            document.body.appendChild(modal);
+
+            // Stocker le callback directement sur l'élément
+            modal._confirmCallback = onConfirm;
+
+            // Empêcher la fermeture en cliquant sur le fond
+            modal.addEventListener('click', function(e) {
+                if (e.target === this) {
+                    closeCustomConfirm(modalId, false);
+                }
+            });
+
+            // Empêcher la propagation dans le contenu
+            modal.querySelector('.custom-confirm-content').addEventListener('click', function(e) {
+                e.stopPropagation();
+            });
+        }
+
+        function closeCustomConfirm(modalId, confirmed) {
+            const modal = document.getElementById(modalId);
+            if (modal) {
+                if (confirmed && modal._confirmCallback) {
+                    modal._confirmCallback();
+                }
+                modal.remove();
+            }
+        }
+
+        // ============================================
+        // FONCTIONS DU PANIER
+        // ============================================
+
+        // Charger le panier au démarrage
+        document.addEventListener('DOMContentLoaded', loadCart);
+
+        // Charger le panier depuis Redis
+        async function loadCart() {
+            try {
+                showLoading(true);
+
+                // URL CORRIGÉE : utiliser getHandlerUrl()
+                const response = await fetch(getHandlerUrl('CartData'));
+                if (!response.ok) throw new Error('Network response was not ok');
+
+                // Vérifier si c'est du JSON
+                const contentType = response.headers.get("content-type");
+                if (!contentType || !contentType.includes("application/json")) {
+                    const text = await response.text();
+                    console.error("Réponse non-JSON:", text.substring(0, 200));
+                    throw new Error("Le serveur n'a pas retourné du JSON");
+                }
+
+                const data = await response.json();
+
+                if (data.error) {
+                    showError(data.error);
+                    return;
+                }
+
+                currentCart = data.items || [];
+
+                if (currentCart.length === 0) {
+                    showEmptyCart();
+                    return;
+                }
+
+                showCartContent();
+                displayCartItems(currentCart);
+                updateTotals(data.subTotal, data.total);
+                updateCartBadge(data.count);
+
+            } catch (error) {
+                console.error('Erreur chargement panier:', error);
+                showError('Impossible de charger le panier. Veuillez réessayer.');
+                loadFromLocalStorageFallback();
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // Fallback vers localStorage
+        function loadFromLocalStorageFallback() {
+            const localCart = JSON.parse(localStorage.getItem('panier')) || [];
+            if (localCart.length > 0) {
+                currentCart = localCart;
+                showCartContent();
+                displayCartItems(currentCart);
+                updateCartTotals(currentCart);
+                showInfo('Mode hors ligne - panier local');
+            } else {
+                showEmptyCart();
+            }
+        }
+
+        // Afficher les articles du panier
+        function displayCartItems(cart) {
+            const container = document.getElementById('cart-items');
+            let html = '';
+
+            cart.forEach(item => {
+                const itemTotal = item.prix * item.quantite;
+
+                html += `
+                    <div class="cart-item" data-product-id="${item.id}">
+                        <div class="row align-items-center">
+                            <!-- Image -->
+                            <div class="col-3 col-md-2">
+                                <img src="${item.image || '/images/products/mvcVSrazor.png'}"
+                                     alt="${item.nom}"
+                                     class="cart-item-image"
+                                     onerror="this.onerror=null; this.src='/images/products/mvcVSrazor.png'">
+                            </div>
+
+                            <!-- Nom et prix -->
+                            <div class="col-5 col-md-6">
+                                <h6 class="mb-1">${item.nom}</h6>
+                                <p class="mb-0 text-muted">DHS{item.prix.toFixed(2)} €</p>
+                                <small class="text-muted">ID: ${item.id}</small>
+                            </div>
+
+                            <!-- Quantité et actions -->
+                            <div class="col-4 col-md-4">
+                                <div class="d-flex align-items-center justify-content-end">
+                                    <!-- Quantité -->
+                                    <div class="input-group input-group-sm me-2 quantity-control">
+                                        <button class="btn btn-outline-secondary"
+                                                onclick="handleQuantityUpdate(${item.id}, ${item.quantite - 1})"
+                                                onfocus="this.blur()"
+                                                ${item.quantite <= 1 ? 'disabled' : ''}>
+                                            −
+                                        </button>
+                                        <input type="text"
+                                               class="form-control text-center"
+                                               value="${item.quantite}"
+                                               data-product-id="${item.id}"
+                                               readonly>
+                                        <button class="btn btn-outline-secondary"
+                                                onclick="handleQuantityUpdate(${item.id}, ${item.quantite + 1})"
+                                                onfocus="this.blur()">
+                                            +
+                                        </button>
+                                    </div>
+
+                                    <!-- Bouton supprimer -->
+                                    <button class="btn btn-sm btn-outline-danger"
+                                            onclick="removeFromCart(${item.id})"
+                                            onfocus="this.blur()"
+                                            title="Supprimer">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+
+                                <!-- Total de l'article -->
+                                <div class="text-end mt-2">
+                                    <strong class="text-primary">${itemTotal.toFixed(2)} €</strong>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        // Wrapper pour updateQuantity
+        function handleQuantityUpdate(productId, newQuantity) {
+            if (document.activeElement) {
+                document.activeElement.blur();
+            }
+            document.body.style.backgroundColor = '#fff';
+            updateQuantity(productId, newQuantity);
+        }
+
+        // Mettre à jour la quantité - URL CORRIGÉE
+        async function updateQuantity(productId, newQuantity) {
+            if (newQuantity < 0) return;
+
+            try {
+                // URL CORRIGÉE : utiliser getHandlerUrl()
+                const response = await fetch(getHandlerUrl('UpdateQuantity'), {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                    },
+                    body: `productId=${productId}&quantity=${newQuantity}`
+                });
+
+                // Vérifier le type de réponse
+                const contentType = response.headers.get("content-type");
+                if (contentType && contentType.includes("application/json")) {
+                    const result = await response.json();
+
+                    if (result.success) {
+                        showSuccess(result.message || 'Quantité mise à jour');
+                        // Mettre à jour les totaux immédiatement
+                        if (result.subTotal !== undefined) {
+                            updateTotals(result.subTotal, result.total);
+                            updateCartBadge(result.count);
+                        }
+                        // Recharger les articles
+                        loadCart();
+                    } else {
+                        showError(result.error || 'Erreur mise à jour');
+                    }
+                } else {
+                    const text = await response.text();
+                    console.error('Réponse HTML:', text.substring(0, 500));
+                    showError('Erreur serveur inattendue');
+                }
+            } catch (error) {
+                console.error('Erreur:', error);
+                showError('Erreur réseau: ' + error.message);
+            }
+
+            setTimeout(() => {
+                document.body.style.backgroundColor = '#fff';
+            }, 10);
+        }
+
+        // Supprimer un article - URL CORRIGÉE
+        function removeFromCart(productId) {
+            if (document.activeElement) {
+                document.activeElement.blur();
+            }
+
+            showCustomConfirm('Supprimer cet article du panier ?', async function() {
+                try {
+                    // URL CORRIGÉE : utiliser getHandlerUrl()
+                    const response = await fetch(getHandlerUrl('RemoveItem'), {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                        },
+                        body: `productId=${productId}`
+                    });
+
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+                    const result = await response.json();
+
+                    if (result.success) {
+                        showSuccess(result.message || 'Article supprimé');
+                        // Mettre à jour les totaux immédiatement
+                        if (result.subTotal !== undefined) {
+                            updateTotals(result.subTotal, result.total);
+                            updateCartBadge(result.count);
+                        }
+                        loadCart();
+                    } else {
+                        showError(result.error || 'Erreur suppression');
+                    }
+                } catch (error) {
+                    console.error('Erreur:', error);
+                    showError('Erreur réseau');
+                }
+
+                document.body.style.backgroundColor = '#fff';
+            });
+        }
+
+        // Vider tout le panier - URL CORRIGÉE
+        function clearCartCustom() {
+            showCustomConfirm('Vider tout le panier ? Cette action est irréversible.', async function() {
+                try {
+                    // URL CORRIGÉE : utiliser getHandlerUrl()
+                    const response = await fetch(getHandlerUrl('ClearCart'), {
+                        method: 'POST',
+                        headers: {
+                            'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                        }
+                    });
+
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+                    const result = await response.json();
+
+                    if (result.success) {
+                        showSuccess(result.message || 'Panier vidé');
+                        updateTotals(0, 0);
+                        updateCartBadge(0);
+                        showEmptyCart();
+                    } else {
+                        showError(result.error || 'Erreur vidage');
+                    }
+                } catch (error) {
+                    console.error('Erreur:', error);
+                    showError('Erreur réseau');
+                }
+
+                document.body.style.backgroundColor = '#fff';
+            });
+        }
+
+        // Mettre à jour les totaux
+        function updateTotals(subTotal, total) {
+            const subtotalEl = document.getElementById('subtotal');
+            const totalEl = document.getElementById('total');
+
+            if (subtotalEl) subtotalEl.textContent = subTotal.toFixed(2) + ' €';
+            if (totalEl) totalEl.textContent = total.toFixed(2) + ' €';
+        }
+
+        // Mettre à jour les totaux depuis le cart local
+        function updateCartTotals(cart) {
+            const subTotal = cart.reduce((sum, item) => sum + (item.prix * item.quantite), 0);
+            updateTotals(subTotal, subTotal);
+        }
+
+        // Mettre à jour le badge dans le header
+        function updateCartBadge(count) {
+            document.querySelectorAll('.cart-badge-count').forEach(badge => {
+                badge.textContent = count;
+                badge.style.display = count > 0 ? 'inline' : 'none';
+            });
+
+            const headerBadge = document.querySelector('header .cart-badge-count');
+            if (headerBadge) {
+                headerBadge.textContent = count;
+                headerBadge.style.display = count > 0 ? 'inline' : 'none';
+            }
+        }
+
+        // Fonctions d'affichage
+        function showEmptyCart() {
+            const emptyCart = document.getElementById('empty-cart');
+            const cartContent = document.getElementById('cart-content');
+
+            if (emptyCart) emptyCart.style.display = 'block';
+            if (cartContent) cartContent.style.display = 'none';
+            updateCartBadge(0);
+        }
+
+        function showCartContent() {
+            const emptyCart = document.getElementById('empty-cart');
+            const cartContent = document.getElementById('cart-content');
+
+            if (emptyCart) emptyCart.style.display = 'none';
+            if (cartContent) cartContent.style.display = 'block';
+        }
+
+        function showLoading(show) {
+            // Vous pouvez implémenter un indicateur de chargement ici
+            // Exemple:
+            // const loader = document.getElementById('loading-spinner');
+            // if (loader) loader.style.display = show ? 'block' : 'none';
+        }
+
+        // ============================================
+        // FONCTIONS DE NOTIFICATION
+        // ============================================
+        function showNotification(message, type = 'info') {
+            const notification = document.getElementById('cart-notification');
+            const toast = notification.querySelector('.toast');
+            const messageElement = document.getElementById('notification-message');
+
+            if (!notification || !toast || !messageElement) return;
+
+            toast.className = 'toast';
+            if (type === 'success') {
+                toast.classList.add('bg-success', 'text-white');
+            } else if (type === 'danger') {
+                toast.classList.add('bg-danger', 'text-white');
+            } else {
+                toast.classList.add('bg-info', 'text-white');
+            }
+
+            notification.style.display = 'block';
+            messageElement.textContent = message;
+
+            setTimeout(() => {
+                hideNotification();
+            }, 2000);
+        }
+
+        function hideNotification() {
+            const notification = document.getElementById('cart-notification');
+            if (notification) notification.style.display = 'none';
+        }
+
+        function showSuccess(message) {
+            showNotification(message, 'success');
+        }
+
+        function showError(message) {
+            showNotification(message, 'danger');
+        }
+
+        function showInfo(message) {
+            showNotification(message, 'info');
+        }
+
+        // Checkout
+        function checkout() {
+            if (currentCart.length === 0) {
+                showError('Votre panier est vide');
+                return;
+            }
+            showInfo('Fonctionnalité de checkout à implémenter');
+        }
+
+        // ============================================
+        // OBSERVER POUR EMPÊCHER LES CHANGEMENTS DE STYLE
+        // ============================================
+        const observer = new MutationObserver(function(mutations) {
+            mutations.forEach(function(mutation) {
+                if (mutation.type === 'attributes' && mutation.attributeName === 'style') {
+                    if (document.body.style.backgroundColor &&
+                        document.body.style.backgroundColor !== '#fff' &&
+                        document.body.style.backgroundColor !== 'rgb(255, 255, 255)') {
+                        document.body.style.backgroundColor = '#fff';
+                    }
+                }
+            });
+        });
+
+        observer.observe(document.body, {
+            attributes: true,
+            attributeFilter: ['style', 'class']
+        });
+
+        // Empêcher l'ajout de classe modal-open
+        const originalAddClass = DOMTokenList.prototype.add;
+        DOMTokenList.prototype.add = function() {
+            if (this._element === document.body && arguments[0] === 'modal-open') {
+                return;
+            }
+            return originalAddClass.apply(this, arguments);
+        };
+
+        // S'assurer que le body n'a pas de classe modal-open au démarrage
+        document.body.classList.remove('modal-open');
+        document.body.style.backgroundColor = '#fff';
+    </script>
+}
+}

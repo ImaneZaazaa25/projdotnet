@@ -1,0 +1,211 @@
+﻿@page "{id:int}"
+@model WebApplication1.Pages.Products.DetailsModel
+@{
+    ViewData["Title"] = Model.Product?.Nom ?? "Détails du produit";
+}
+
+<div class="container py-5">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="/UI/HomePage">Accueil</a></li>
+            <li class="breadcrumb-item"><a asp-page="/Products/List" asp-route-categoryId="@Model.Product.CategoryId">@Model.Product.CategoryName</a></li>
+            <li class="breadcrumb-item active" aria-current="page">@Model.Product.Nom</li>
+        </ol>
+    </nav>
+
+    <div class="row">
+        <!-- Images du produit -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm">
+                <img src="@Model.Product.ImageUrl"
+                     class="card-img-top p-3"
+                     alt="@Model.Product.Nom"
+                     style="max-height: 500px; object-fit: contain;"
+                     onerror="this.onerror=null; this.src='/images/products/razor.png'">
+
+                <!-- Miniatures -->
+                <div class="row mt-3 px-3">
+                    <div class="col-3">
+                        <img src="@Model.Product.ImageUrl"
+                             class="img-thumbnail active border-primary"
+                             style="cursor: pointer; height: 80px; object-fit: cover;"
+                             onclick="changeMainImage(this.src)"
+                             onerror="this.onerror=null; this.src='/images/products/razor.png'">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Infos produit -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <span class="badge bg-primary mb-2">@Model.Product.CategoryName</span>
+                    <h1 class="card-title display-6">@Model.Product.Nom</h1>
+                    <div class="mb-4">
+                        <h2 class="text-success fw-bold">@Model.Product.Prix.ToString("C")</h2>
+                        <small class="text-muted">TVA incluse</small>
+                    </div>
+
+                    <div class="mb-3">
+                        @if (Model.Product.EnStock)
+                        {
+                            <span class="badge bg-success">
+                                <i class="bi bi-check-circle"></i> En stock (@Model.Product.Quantite disponible)
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-danger">
+                                <i class="bi bi-x-circle"></i> Rupture de stock
+                            </span>
+                        }
+                    </div>
+
+                    <div class="mb-4">
+                        <h4><i class="bi bi-card-text"></i> Description</h4>
+                        <p class="card-text">@(string.IsNullOrEmpty(Model.Product.Description) ? "Aucune description disponible." : Model.Product.Description)</p>
+                    </div>
+
+                   
+
+                    <!-- Ajouter au panier simplifié -->
+                    <button class="btn btn-warning btn-lg w-100 mt-4"
+                            onclick="event.stopPropagation(); addToCart(@Model.Product.Id)">
+                        <i class="bi bi-cart-plus"></i> Ajouter au panier
+                    </button>
+
+
+                    <!-- Infos supplémentaires -->
+                    <div class="alert alert-info">
+                        <h6><i class="bi bi-info-circle"></i> Informations</h6>
+                        <ul class="mb-0">
+                            <li>Livraison gratuite à partir de 50€ d'achat</li>
+                            <li>Retours acceptés sous 30 jours</li>
+                            <li>Paiement sécurisé</li>
+                            <li>Stock : @(Model.Product.EnStock ? "Disponible" : "Rupture")</li>
+                        </ul>
+                    </div>
+
+                    <!-- Boutons -->
+                    <div class="d-grid gap-2 d-md-flex">
+                        <a asp-page="/UI/HomePage" class="btn btn-outline-secondary me-2">
+                            <i class="bi bi-arrow-left"></i> Retour aux produits
+                        </a>
+                        <a asp-page="/Products/List" class="btn btn-outline-primary">
+                            <i class="bi bi-list"></i> Voir tous les produits
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Produits similaires -->
+    @if (Model.RelatedProducts.Any())
+    {
+        <div class="mt-5">
+            <h3 class="mb-4 border-bottom pb-2">
+                <i class="bi bi-tags"></i> Produits similaires dans @Model.Product.CategoryName
+            </h3>
+            <div class="row">
+                @foreach (var product in Model.RelatedProducts)
+                {
+                    <div class="col-md-3 col-sm-6 mb-4">
+                        <div class="card h-100 product-card shadow-sm border-hover">
+                            <img src="@product.ImageUrl"
+                                 class="card-img-top"
+                                 alt="@product.Nom"
+                                 style="height: 200px; object-fit: cover;"
+                                 onerror="this.onerror=null; this.src='/images/products/razor.png'">
+                            <div class="card-body">
+                                <h6 class="card-title text-truncate" title="@product.Nom">@product.Nom</h6>
+                                <p class="card-text text-success fw-bold">@product.Prix.ToString("C")</p>
+                                <div class="small text-muted">
+                                    @if (product.EnStock)
+                                    {
+                                        <span class="badge bg-success">En stock</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger">Rupture</span>
+                                    }
+                                </div>
+                            </div>
+                            <div class="card-footer bg-transparent">
+                                <a asp-page="./Details" asp-route-id="@product.Id"
+                                   class="btn btn-sm btn-outline-primary w-100">
+                                    <i class="bi bi-eye"></i> Voir détails
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+<script>
+    
+    async function addToCart(productId) {
+        try {
+            const response = await fetch('/Cart?handler=AddToCart', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'RequestVerificationToken': getAntiForgeryToken()
+                },
+                body: `productId=${productId}`
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                updateCartBadge(result.count);
+                showNotification('Produit ajouté au panier !', 'success');
+            } else {
+                showNotification(result.error || 'Erreur', 'danger');
+            }
+        } catch (error) {
+            console.error('Erreur:', error);
+            showNotification('Erreur réseau', 'danger');
+        }
+    }
+
+
+    const productId = @Model.Product.Id;
+    const viewedCookie = 'viewed_products';
+
+    // Lire le cookie et renvoyer un tableau d'IDs
+    function getViewedProducts() {
+        const cookieValue = document.cookie
+            .split('; ')
+            .find(c => c.startsWith(viewedCookie + '='));
+        return cookieValue ? JSON.parse(decodeURIComponent(cookieValue.split('=')[1])) : [];
+    }
+
+    // Sauvegarder le tableau dans le cookie
+    function setViewedProducts(ids) {
+        const serialized = JSON.stringify(ids);
+        document.cookie = `${viewedCookie}=${encodeURIComponent(serialized)}; path=/; max-age=${30*86400}; SameSite=Lax`;
+    }
+
+    // Marquer le produit comme consulté (côté client pour debug / UI)
+    function markProductAsViewed() {
+        let viewed = getViewedProducts();
+
+        if (!viewed.includes(productId)) {
+            viewed.push(productId);
+            // Limiter à 100 IDs (comme côté serveur)
+            if (viewed.length > 100) {
+                viewed = viewed.slice(-100);
+            }
+            setViewedProducts(viewed);
+            console.log(`Produit ${productId} consulté pour la première fois → côté serveur, SQL utilisé si cache absent`);
+        } else {
+            console.log(`Produit ${productId} déjà consulté → côté serveur, cache utilisé si disponible`);
+        }
+    }
+
+    markProductAsViewed();
+</script>
